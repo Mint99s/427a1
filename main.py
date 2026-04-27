@@ -12,6 +12,17 @@ from modules.application_service import ApplicationService
 from datetime import datetime
 
 
+def print_welcome_menu():
+    print("\n" + "="*60)
+    print("   欢迎使用高校校园招聘信息管理系统")
+    print("="*60)
+    print("\n请选择操作：")
+    print("1. 正常登录系统")
+    print("2. 初始化测试数据（首次使用推荐）")
+    print("0. 退出系统")
+    print("\n" + "-"*60)
+
+
 def print_menu():
     print("\n" + "="*50)
     print("       高校校园招聘信息管理系统")
@@ -891,20 +902,47 @@ def create_default_admin():
 
 
 def main():
+    from models.models import Base, engine
+    from modules.init_data import init_all_test_data
+    
     print("\n" + "="*60)
     print("   欢迎使用高校校园招聘信息管理系统")
     print("="*60)
     
-    init_db()
-    
-    create_default_admin()
-    
+    while True:
+        print_welcome_menu()
+        choice = get_input("请选择操作：")
+        
+        if choice == '0':
+            print("\n感谢使用，再见！")
+            break
+        
+        elif choice == '1':
+            init_db()
+            create_default_admin()
+            run_main_menu()
+        
+        elif choice == '2':
+            print("\n⚠️  警告：初始化测试数据将清空现有数据库！")
+            confirm = get_input("确定要继续吗？(y/n)：")
+            if confirm.lower() == 'y':
+                Base.metadata.drop_all(engine)
+                init_all_test_data()
+                print("\n测试数据初始化完成！现在可以登录系统测试了。")
+            else:
+                print("\n已取消初始化操作")
+        
+        else:
+            print("\n无效的选择，请重新输入！")
+
+
+def run_main_menu():
     while True:
         print_menu()
         choice = get_input("请选择角色：")
         
         if choice == '0':
-            print("\n感谢使用，再见！")
+            print("\n返回欢迎菜单...")
             break
         
         auth_service = AuthService()

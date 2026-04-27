@@ -19,13 +19,24 @@ def parse_skills(skills_text: str) -> list:
     return [s.strip().lower() for s in skills if s.strip()]
 
 
-def calculate_salary_avg(min_salary: int, max_salary: int) -> float:
-    if min_salary and max_salary:
-        return (min_salary + max_salary) / 2
-    elif min_salary:
-        return min_salary
-    elif max_salary:
-        return max_salary
+def calculate_salary_avg(min_salary, max_salary) -> float:
+    def safe_int(value):
+        if value is None or value == '' or value == 'None':
+            return 0
+        try:
+            return int(value)
+        except (ValueError, TypeError):
+            return 0
+    
+    min_val = safe_int(min_salary)
+    max_val = safe_int(max_salary)
+    
+    if min_val > 0 and max_val > 0:
+        return (min_val + max_val) / 2
+    elif min_val > 0:
+        return min_val
+    elif max_val > 0:
+        return max_val
     return 0
 
 
