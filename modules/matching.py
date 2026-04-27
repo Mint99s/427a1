@@ -105,7 +105,7 @@ class MatchingService:
     
     def calculate_city_match(self, student_city: str, job_city: str) -> float:
         if not student_city or not job_city:
-            return 0.5
+            return 0.0
         
         student_city = student_city.lower()
         job_city = job_city.lower()
@@ -140,7 +140,7 @@ class MatchingService:
         job_avg = calculate_salary_avg(job_salary_min, job_salary_max)
         
         if student_avg == 0 or job_avg == 0:
-            return 0.5
+            return 0.0
         
         if job_avg >= student_avg:
             return 1.0
@@ -154,29 +154,29 @@ class MatchingService:
             return 0.1
     
     def calculate_experience_match(self, student_experience: str, job_experience_required: str) -> float:
-        if not job_experience_required:
-            return 1.0
-        
         if not student_experience:
-            experience_level = 0
-        else:
-            experience_keywords = {
-                '1-3年': ['1年', '2年', '3年', '一到三年'],
-                '3-5年': ['3年', '4年', '5年', '三到五年'],
-                '5年以上': ['5年', '五年', '资深'],
-                '应届生': ['应届', '毕业', '实习'],
-                '不限': ['不限', '无要求']
-            }
-            
-            experience_level = 0
-            student_exp_lower = student_experience.lower()
-            
-            if '实习' in student_exp_lower or '实习经历' in student_exp_lower:
-                experience_level = 1
-            if '项目' in student_exp_lower:
-                experience_level = max(experience_level, 1)
-            if '全职' in student_exp_lower or '工作' in student_exp_lower:
-                experience_level = 2
+            return 0.0
+        
+        if not job_experience_required:
+            return 0.0
+        
+        experience_keywords = {
+            '1-3年': ['1年', '2年', '3年', '一到三年'],
+            '3-5年': ['3年', '4年', '5年', '三到五年'],
+            '5年以上': ['5年', '五年', '资深'],
+            '应届生': ['应届', '毕业', '实习'],
+            '不限': ['不限', '无要求']
+        }
+        
+        experience_level = 0
+        student_exp_lower = student_experience.lower()
+        
+        if '实习' in student_exp_lower or '实习经历' in student_exp_lower:
+            experience_level = 1
+        if '项目' in student_exp_lower:
+            experience_level = max(experience_level, 1)
+        if '全职' in student_exp_lower or '工作' in student_exp_lower:
+            experience_level = 2
         
         job_exp_lower = job_experience_required.lower()
         
@@ -202,7 +202,7 @@ class MatchingService:
             else:
                 return 0.4
         
-        return 0.5
+        return 0.0
     
     def calculate_match_score(self, student_profile: StudentProfile, job: Job) -> dict:
         scores = {}
@@ -257,6 +257,17 @@ class MatchingService:
             'weights': self.weights
         }
     
+    def is_profile_complete_for_matching(self, profile: StudentProfile) -> tuple:
+        required_fields = Config.REQUIRED_PROFILE_FIELDS
+        
+        missing_fields = []
+        for field, name in required_fields.items():
+            value = getattr(profile, field)
+            if value is None or value == '':
+                missing_fields.append(name)
+        
+        return len(missing_fields) == 0, missing_fields
+    
     def match_student_to_jobs(self, user_id: int, limit: int = 50) -> dict:
         student = self.session.query(User).filter_by(id=user_id).first()
         if not student or not student.student_profile:
@@ -264,16 +275,27 @@ class MatchingService:
         
         profile = student.student_profile
         
+        is_complete, missing_fields = self.is_profile_complete_for_matching(profile)
+        if not is_complete:
+            missing_fields_str = '、'.join(missing_fields)
+            return {
+                'success': False,
+                'message': f'请先完善简历信息才能获取推荐岗位。缺少：{missing_fields_str}',
+                'missing_fields': missing_fields
+            }
+        
         jobs = self.session.query(Job).filter_by(status='approved').all()
         
         match_results = []
         for job in jobs:
             match_result = self.calculate_match_score(profile, job)
-            match_results.append({
-                'job': job,
-                'match_score': match_result['total_score'],
-                'breakdown': match_result['breakdown']
-            })
+            
+            if match_result['total_score'] >= Config.MINIMUM_MATCH_SCORE:
+                match_results.append({
+                    'job': job,
+                    'match_score': match_result['total_score'],
+                    'breakdown': match_result['breakdown']
+                })
             
             match_history = MatchHistory(
                 student_id=user_id,
@@ -311,7 +333,8 @@ class MatchingService:
             'success': True,
             'data': {
                 'matched_jobs': result_list,
-                'total_matched': len(matched_jobs)
+                'total_matched': len(matched_jobs),
+                'minimum_match_score': Config.MINIMUM_MATCH_SCORE
             }
         }
     

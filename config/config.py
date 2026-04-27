@@ -10,6 +10,15 @@ class Config:
         'experience': 0.10
     }
     
+    MINIMUM_MATCH_SCORE = 30.0
+    
+    REQUIRED_PROFILE_FIELDS = {
+        'major': '专业',
+        'degree': '学历',
+        'skills': '技能',
+        'city': '意向城市'
+    }
+    
     APPLICATION_STATUS = {
         'pending': '待处理',
         'reviewing': '审核中',
